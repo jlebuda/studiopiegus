@@ -451,6 +451,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <h1 id="tTitle" style="font-family:var(--serif);font-weight:700;font-size:clamp(34px,5vw,54px);margin:12px 0 10px;color:var(--ink)" data-pl="Sprawdzamy płatność…" data-en="Checking your payment…">Sprawdzamy płatność…</h1>
         <p id="tText" data-pl="To potrwa tylko chwilę. Nie zamykaj tej strony." data-en="This will only take a moment. Please keep this page open.">To potrwa tylko chwilę. Nie zamykaj tej strony.</p>
         <p id="tOrder" class="meta"></p>
+        <div id="tDownloads" hidden style="margin-top:22px"></div>
         <p style="margin-top:28px"><a class="btn btn-fill" style="color:var(--bg)" href="/" data-pl="Strona główna" data-en="Home page">Strona główna</a></p>
       </div>
     </div>
@@ -512,9 +513,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 })();
 </script>
 <script>
-/* Strona po płatności: pyta Clayboard o status zamówienia (tylko status, bez danych). */
+/* Strona po płatności: pyta Clayboard o status zamówienia (bez danych osobowych). Z kluczem t z adresu
+   powrotu z płatności Clayboard zwraca też linki „Pobierz voucher” (gdy kupujący dostaje PDF). */
 (function(){
-  var p=new URLSearchParams(location.search), order=p.get('order')||'';
+  var p=new URLSearchParams(location.search), order=p.get('order')||'', tk=p.get('t')||'';
+  if(!/^[0-9a-f]{32,64}$/.test(tk)) tk='';
   var API='https://clayboard.studiopiegus.pl';
   var bp=null;
   try{ API=sessionStorage.getItem('piegus_api')||API; bp=sessionStorage.getItem('piegus_bypass'); }catch(e){}
@@ -535,12 +538,26 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     var m=M[k];
     ['tTitle','tText'].forEach(function(id,i){var el=document.getElementById(id); el.setAttribute('data-pl',m.pl[i]); el.setAttribute('data-en',m.en[i]); el.innerHTML=m[en()?'en':'pl'][i];});
   }
+  function downloads(list){
+    if(!list||!list.length) return;
+    var box=document.getElementById('tDownloads'), ok=/^https:\/\/[a-z0-9.-]+(:\d+)?\/api\/vouchers\/pdf\?|^http:\/\/localhost:\d+\/api\/vouchers\/pdf\?/;
+    var h=document.createElement('p'); h.setAttribute('data-pl','Pobierz vouchery w PDF:'); h.setAttribute('data-en','Download your PDF vouchers:'); h.textContent=en()?'Download your PDF vouchers:':'Pobierz vouchery w PDF:';
+    box.appendChild(h);
+    list.forEach(function(v){
+      if(!v||!ok.test(v.url)) return;
+      var a=document.createElement('a'); a.className='btn btn-ghost'; a.style.margin='6px 6px 0 0'; a.href=v.url; a.setAttribute('download','voucher-'+v.code+'.pdf');
+      a.setAttribute('data-pl','Pobierz '+v.code); a.setAttribute('data-en','Download '+v.code); a.textContent=(en()?'Download ':'Pobierz ')+v.code;
+      a.addEventListener('click',function(){ window.dataLayer=window.dataLayer||[]; window.dataLayer.push({event:'voucher_download'}); });
+      box.appendChild(a);
+    });
+    box.hidden=false;
+  }
   if(!/^V-[A-Z0-9]{6}$/.test(order)){ show('none'); return; }
   var o=document.getElementById('tOrder'); o.setAttribute('data-pl','Numer zamówienia: '+order); o.setAttribute('data-en','Order number: '+order); o.textContent=(en()?'Order number: ':'Numer zamówienia: ')+order;
   var tries=0;
   (function poll(){
-    fetch(API+'/api/vouchers/status?order='+encodeURIComponent(order)+(bp?'&x-vercel-protection-bypass='+bp:'')).then(function(r){return r.json();}).then(function(d){
-      if(d.status==='paid') return show('paid');
+    fetch(API+'/api/vouchers/status?order='+encodeURIComponent(order)+(tk?'&t='+tk:'')+(bp?'&x-vercel-protection-bypass='+bp:'')).then(function(r){return r.json();}).then(function(d){
+      if(d.status==='paid'){ show('paid'); return downloads(d.downloads); }
       if(d.status==='not_found') return show('none');
       if(++tries<40) setTimeout(poll,3000); else show('wait');
     }).catch(function(){ if(++tries<40) setTimeout(poll,3000); else show('wait'); });

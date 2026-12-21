@@ -592,6 +592,9 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               <input id="of-locker" type="text" autocomplete="off">
             </div>
           </div>
+          <div id="emailPdfBox" hidden>
+            <label class="choice"><input type="checkbox" id="of-emailpdf" checked> <span data-pl="Wyślij mi też <b>wersję elektroniczną (PDF)</b> na e-mail" data-en="Also send me the <b>electronic version (PDF)</b> by e-mail">Wyślij mi też <b>wersję elektroniczną (PDF)</b> na e-mail</span></label>
+          </div>
         </fieldset>
 
         <div class="row2">
@@ -798,6 +801,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     if(d){h.hidden=false;h.textContent=n>=d.minQty?fill(t.hintOn,{p:d.percent}):(n===d.minQty-1?fill(t.hintOne,{p:d.percent}):fill(t.hintMore,{n:d.minQty,p:d.percent}));h.className='hint'+(n>=d.minQty?' on':'');}
     else h.hidden=true;
     $('lockerBox').hidden=delivery()!=='inpost';
+    $('emailPdfBox').hidden=delivery()==='email';
     $('companyBox').hidden=!$('of-company').checked;
     var dn=$('discountNote');
     if(dn){ dn.hidden=!d; if(d) dn.innerHTML='<strong>'+fill(t.hintMore,{n:d.minQty,p:d.percent})+'</strong>'; }
@@ -841,7 +845,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     if($('of-company').checked&&(!v('of-cname')||!v('of-nip')||!v('of-caddr'))) problems.push('company_required');
     if(!$('of-terms').checked) problems.push('terms_required');
     if(problems.length) return showErr(problems);
-    var body={quantity:qty(),language:$('of-vlang').value,siteLanguage:lang(),delivery:dlv,
+    var body={quantity:qty(),language:$('of-vlang').value,siteLanguage:lang(),delivery:dlv,emailPdf:dlv!=='email'&&$('of-emailpdf').checked,
       lockerId:dlv==='inpost'?((!$('lockerManual').hidden&&v('of-locker'))?v('of-locker'):(locker?locker.id:v('of-locker'))):null,lockerAddress:dlv==='inpost'&&locker?locker.address:null,
       buyerName:v('of-name'),buyerEmail:v('of-email'),buyerPhone:v('of-phone')||null,recipientName:null,dedication:null,
       heardFrom:$('of-src').value||null,invoiceCompany:$('of-company').checked,
@@ -854,7 +858,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       fd.append('subject','Nowe zamówienie vouchera - Studio Piegus');
       fd.append('from_name','Formularz voucherów Studio Piegus');
       fd.append('Do zapłaty',$('summary').innerText.replace(/\n/g,' '));
-      var L={quantity:'Liczba voucherów',language:'Język vouchera',siteLanguage:'Język strony',delivery:'Dostawa',lockerId:'Paczkomat',lockerAddress:'Adres paczkomatu',buyerName:'Kupujący',buyerEmail:'E-mail',buyerPhone:'Telefon',heardFrom:'Skąd wie o studiu',invoiceCompany:'Faktura na firmę',companyName:'Firma',companyNip:'NIP',companyAddress:'Adres firmy',acceptTerms:'Akceptacja regulaminu'};
+      var L={quantity:'Liczba voucherów',language:'Język vouchera',siteLanguage:'Język strony',delivery:'Dostawa',emailPdf:'PDF też na e-mail',lockerId:'Paczkomat',lockerAddress:'Adres paczkomatu',buyerName:'Kupujący',buyerEmail:'E-mail',buyerPhone:'Telefon',heardFrom:'Skąd wie o studiu',invoiceCompany:'Faktura na firmę',companyName:'Firma',companyNip:'NIP',companyAddress:'Adres firmy',acceptTerms:'Akceptacja regulaminu'};
       var D={email:'e-mail (PDF)',pickup:'odbiór osobisty',inpost:'paczkomat InPost'};
       Object.keys(L).forEach(function(k){ var v=body[k]; if(v===null||v===''||v===undefined) return; if(k==='delivery') v=D[v]; if(v===true) v='tak'; if(v===false) v='nie'; fd.append(L[k],String(v)); });
       fetch('https://api.web3forms.com/submit',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){
