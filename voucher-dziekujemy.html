@@ -451,6 +451,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <h1 id="tTitle" style="font-family:var(--serif);font-weight:700;font-size:clamp(34px,5vw,54px);margin:12px 0 10px;color:var(--ink)" data-pl="Sprawdzamy płatność…" data-en="Checking your payment…">Sprawdzamy płatność…</h1>
         <p id="tText" data-pl="To potrwa tylko chwilę. Nie zamykaj tej strony." data-en="This will only take a moment. Please keep this page open.">To potrwa tylko chwilę. Nie zamykaj tej strony.</p>
         <p id="tOrder" class="meta"></p>
+        <p id="tAmount" class="meta" hidden></p>
         <div id="tDownloads" hidden style="margin-top:22px"></div>
         <p style="margin-top:28px"><a class="btn btn-fill" style="color:var(--bg)" href="/" data-pl="Strona główna" data-en="Home page">Strona główna</a></p>
       </div>
@@ -552,6 +553,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     });
     box.hidden=false;
   }
+  /* Kwota zapłacona (z Clayboard) pod numerem zamówienia. */
+  function amount(d){
+    if(typeof d.value!=='number'||!(d.value>0)) return;
+    var v=d.value, pl=(v%1?v.toFixed(2).replace('.',','):String(v))+' zł', enV='PLN '+(v%1?v.toFixed(2):String(v));
+    var q=(typeof d.quantity==='number'&&d.quantity>0)?d.quantity:0;
+    var tp='Zapłacono: '+pl+(q?' · liczba voucherów: '+q:''), te='Amount paid: '+enV+(q?' · vouchers: '+q:'');
+    var el=document.getElementById('tAmount'); el.setAttribute('data-pl',tp); el.setAttribute('data-en',te); el.textContent=en()?te:tp; el.hidden=false;
+  }
   /* Konwersja Google Ads: zdarzenie „purchase” do GTM tylko po potwierdzonej płatności, raz na zamówienie.
      Kwota (zł, z rabatem i wysyłką) i liczba voucherów z Clayboard (CLAUDE.md Clayboard 12zj). */
   function purchase(d){
@@ -566,7 +575,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   var tries=0;
   (function poll(){
     fetch(API+'/api/vouchers/status?order='+encodeURIComponent(order)+(tk?'&t='+tk:'')+(bp?'&x-vercel-protection-bypass='+bp:'')).then(function(r){return r.json();}).then(function(d){
-      if(d.status==='paid'){ show('paid'); purchase(d); return downloads(d.downloads); }
+      if(d.status==='paid'){ show('paid'); amount(d); purchase(d); return downloads(d.downloads); }
       if(d.status==='not_found') return show('none');
       if(++tries<40) setTimeout(poll,3000); else show('wait');
     }).catch(function(){ if(++tries<40) setTimeout(poll,3000); else show('wait'); });
