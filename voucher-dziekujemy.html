@@ -552,12 +552,21 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     });
     box.hidden=false;
   }
+  /* Konwersja Google Ads: zdarzenie „purchase” do GTM tylko po potwierdzonej płatności, raz na zamówienie.
+     Kwota (zł, z rabatem i wysyłką) i liczba voucherów z Clayboard (CLAUDE.md Clayboard 12zj). */
+  function purchase(d){
+    try{ if(localStorage.getItem('piegus_purchase_'+order)) return; localStorage.setItem('piegus_purchase_'+order,'1'); }catch(e){}
+    var q=(typeof d.quantity==='number'&&d.quantity>0)?d.quantity:1;
+    var ec={transaction_id:order,currency:'PLN',items:[{item_id:'voucher',item_name:'Voucher prezentowy',quantity:q}]};
+    if(typeof d.value==='number'&&d.value>0){ ec.value=d.value; ec.items[0].price=Math.round(d.value/q*100)/100; }
+    window.dataLayer=window.dataLayer||[]; window.dataLayer.push({ecommerce:null}); window.dataLayer.push({event:'purchase',ecommerce:ec});
+  }
   if(!/^V-[A-Z0-9]{6}$/.test(order)){ show('none'); return; }
   var o=document.getElementById('tOrder'); o.setAttribute('data-pl','Numer zamówienia: '+order); o.setAttribute('data-en','Order number: '+order); o.textContent=(en()?'Order number: ':'Numer zamówienia: ')+order;
   var tries=0;
   (function poll(){
     fetch(API+'/api/vouchers/status?order='+encodeURIComponent(order)+(tk?'&t='+tk:'')+(bp?'&x-vercel-protection-bypass='+bp:'')).then(function(r){return r.json();}).then(function(d){
-      if(d.status==='paid'){ show('paid'); return downloads(d.downloads); }
+      if(d.status==='paid'){ show('paid'); purchase(d); return downloads(d.downloads); }
       if(d.status==='not_found') return show('none');
       if(++tries<40) setTimeout(poll,3000); else show('wait');
     }).catch(function(){ if(++tries<40) setTimeout(poll,3000); else show('wait'); });
